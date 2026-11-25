@@ -24,6 +24,7 @@ The order's lifecycle, document and fulfilment statuses are also managed automat
 * **amount_refunded** `integer` The total amount refunded in pence.
 * **packages_count** `integer` The number of [OrderPackage](/objects/order-package.md) resources belonging to the order.
 * **identifier** `string|null` An optional unique identifier that can be used to associate the order with another system.
+* **paid_at** `string|null` The timestamp at which the first payment was received, in ISO 8601 format.
 * **opened_at** `string|null` The timestamp at which the order first became `Open`, in ISO 8601 format.
 * **created_at** `string` The creation timestamp in ISO 8601 format.
 * **updated_at** `string` The last-updated timestamp in ISO 8601 format.
@@ -50,6 +51,7 @@ The following relationships may be included:
 * [packages.plates](/objects/order-package-plate.md)
 * [packages.products](/objects/order-package-product.md)
 * [packages.shipping](/objects/order-package-shipping.md)
+* [packages.shipping.system_courier_service](/objects/system-courier-service.md)
 * [packages.notes](/objects/order-package-note.md)
 * [packages.notes.company_user](/objects/company-user.md)
 * [packages.ship_to_override](/objects/order-package-ship-to-override.md)
