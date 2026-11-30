@@ -50,6 +50,7 @@ This helper endpoint is used to build an entire [Order](/objects/order.md), incl
   * **address_line_3** `string` The city.
   * **address_postcode** `string` The postcode.
   * **address_country_code** `string` The two-character ISO country code, such as `GB`.
+* **identifier** `string` An optional unique identifier that can be used to associate the order with another system (optional).
 
 ## Delegations
 
