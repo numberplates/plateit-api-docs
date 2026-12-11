@@ -111,7 +111,7 @@ A rejected document must include a valid `rejection_reason`.
 
 ## File
 
-!> Requires the `orders_read` permission.
+!> Requires the `orders_documents_write` permission.
 
 **GET** `/v3/orders/{order_id}/documents/{document_id}/file`
 
