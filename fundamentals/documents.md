@@ -46,10 +46,10 @@ The process consists of three steps:
 
 Supported file types are:
 
-* JPEG
-* PNG
+* JPEG (`image/jpeg`)
+* PNG (`image/png`)
 
-The maximum file size is **5 MB**.
+The maximum file size is **5 MiB (5,242,880 bytes)**.
 
 ### Step 1 - Request an Upload URL
 
@@ -144,7 +144,11 @@ The headers returned in step 1 should be treated as part of the upload contract 
 
 ### Step 3 - Create the OrderDocument
 
-Once the file has uploaded successfully, create the [OrderDocument](/objects/order-document.md) using the temporary `path` returned in step 1.
+Once the file has uploaded successfully, create the [OrderDocument](/objects/order-document.md) using the temporary `path` returned in step 1 and, optionally, the reference entered by the customer.
+
+`document_reference` is optional. When supplied, it must be a string of **3–255 characters**. Omit the field rather than sending null or an empty value. New documents without a reference store `null`.
+
+The requesting company decides whether its customer-submitted form requires a document reference. Staff may record it later.
 
 <!-- tabs:start -->
 
@@ -154,6 +158,7 @@ Once the file has uploaded successfully, create the [OrderDocument](/objects/ord
 * **subtype** `string` The specific document subtype.
 * **registration** `string|null` Required for entitlement documents and prohibited for identity documents.
 * **path** `string` The temporary storage path returned in step 1.
+* **document_reference** `string` Optional reference number shown on the uploaded document. It may be supplied by the customer or recorded later by staff or a company integration.
 
 #### **Request**
 
@@ -164,7 +169,8 @@ Once the file has uploaded successfully, create the [OrderDocument](/objects/ord
 {
   "type": "id",
   "subtype": "driving_licence",
-  "path": "tmp/documents/51342/01JXYZ123456789_example.jpg"
+  "path": "tmp/documents/51342/01JXYZ123456789_example.jpg",
+  "document_reference": "SMITH001234AB9CD"
 }
 ```
 
@@ -183,7 +189,8 @@ For an entitlement document:
   "type": "entitlement",
   "subtype": "v5c",
   "registration": "AB12 CDE",
-  "path": "tmp/documents/51342/01JXYZ987654321_example.jpg"
+  "path": "tmp/documents/51342/01JXYZ987654321_example.jpg",
+  "document_reference": "00123456789"
 }
 ```
 
@@ -196,11 +203,19 @@ Validation includes checking:
 * the actual file size is within the permitted limit;
 * the actual file type is supported.
 
+The document is saved with a `pending` status and a document reference if one was supplied. Saving a reference does not verify it or approve the document.
+
 ## Document Review
 
 !> Requires the `orders_documents_write` permission.
 
-Uploaded documents are reviewed by updating their [OrderDocument](/objects/order-document.md) resource.
+A human reviewer checks the uploaded document, including whether any supplied document reference matches the image, before updating its [OrderDocument](/objects/order-document.md) resource.
+
+!> Plateit does not automatically match document references against files.
+
+Staff may correct the reference of a pending or rejected document. A reference-only update preserves its status, approval timestamp and rejection reason; it does not approve or resubmit the document. Supply at least `status` or `document_reference`. Allowed statuses are `pending`, `approved` and `rejected`.
+
+Document metadata, including `document_reference`, can be read with `orders_read`. Approval, rejection, staff reference corrections and access to the private file require `orders_documents_write`.
 
 ### Approve
 
@@ -225,11 +240,47 @@ Returns the updated `OrderDocument`.
 
 <!-- tabs:end -->
 
-Approving a document records its approval time and clears any previous rejection reason.
+Approving a document records its approval time and clears any previous rejection reason. Resending `approved` for an already-approved document preserves its existing approval time.
+
+### Correct a Reference During Review
+
+If the image is acceptable but the reference was mistyped, staff can correct it while approving a pending or rejected document, provided its file is still available:
+
+```json
+{
+  "status": "approved",
+  "document_reference": "00123456789"
+}
+```
+
+A supplied reference must be a non-empty string of 3–255 characters. Omit it to preserve the saved value.
+
+The rules for changing a reference are:
+
+| Current document state | Reference correction |
+| --- | --- |
+| Pending or rejected, file retained | Allowed alone or alongside a valid status update. |
+| Approved, file retained | Read-only. Undo approval in a separate status update before correcting the reference. |
+| File no longer available | Reference changes are prohibited, regardless of status. |
+| Reference is unchanged | Resending the saved reference is allowed and does not itself reset approval. |
+
+For example, to save only a reference correction on a pending or rejected document:
+
+```json
+{
+  "document_reference": "00123456789"
+}
+```
+
+To correct an already-approved reference, first undo approval with a separate request containing only `{"status": "pending"}`. The reference can then be corrected, with or without a subsequent approval decision, after checking it against the image. A prohibited reference change returns `422` with an error on `document_reference`, and no changes from that request are saved.
+
+Status-only corrections remain permitted, including after approval or when the file is unavailable. Moving a document away from `approved` clears `approved_at`.
+
+There is no file-only deletion endpoint.
 
 ### Reject
 
-A rejected document must include a valid `rejection_reason`.
+A rejected document must include a valid `rejection_reason`. The reason must be omitted for other statuses. Use `reference_does_not_match` when the supplied reference differs from the number on the uploaded document.
 
 <!-- tabs:start -->
 
@@ -257,7 +308,8 @@ The available rejection reasons are:
 
 * **id_not_permitted**
 * **reg_does_not_match**
-* **document_too_old**
+* **reference_does_not_match**
+* **document_expired**
 * **document_unreadable**
 * **document_incomplete**
 * **wrong_document_type**
@@ -267,7 +319,11 @@ The available rejection reasons are:
 
 !> Requires the `orders_documents_upload` permission.
 
-A rejected document can be replaced by repeating the normal three-step upload process for the same document requirement.
+A rejected document must be resupplied through the normal three-step upload process for the same document requirement. This also applies when rejection was caused only by a reference mismatch: the customer uploads the document again and can provide the corrected reference in step 3.
+
+Replacement uploads save the supplied `document_reference`, or null when omitted. Previous references are not inherited. References remain optional; explicitly supplied null or empty values are invalid. Every replacement resets approval and requires fresh review.
+
+These replacement rules apply to every rejection reason, including `reference_does_not_match`.
 
 When the replacement is completed:
 
@@ -275,13 +331,16 @@ When the replacement is completed:
 * its status returns to `pending`;
 * `rejection_reason` is cleared;
 * `approved_at` is cleared;
-* the previous file is replaced by the new upload.
+* the previous file is replaced by the new upload;
+* the supplied reference is saved, or the reference is set to null when omitted.
+
+When a reference is present, the reviewer must check it against the replacement file.
 
 A document that is currently pending or approved cannot be replaced.
 
 ## Accessing a Document File
 
-!> Requires the `orders_read` permission.
+!> Requires the `orders_documents_write` permission.
 
 Supporting document files are private.
 
@@ -341,7 +400,7 @@ The returned `url` provides temporary access to the private document file until 
 
 #### **Response**
 
-* Status code: `200`
+* Status code: `204` (no response body)
 
 <!-- tabs:end -->
 

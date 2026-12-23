@@ -52,6 +52,8 @@ For example:
 * `GET /v3/orders/123/packages`
 * `GET /v3/orders/123/documents`
 
+Document metadata includes the saved `document_reference`. Private document files require `orders_documents_write` and cannot be accessed with a scoped customer token.
+
 Requests outside of this order scope will be forbidden.
 
 ## Write Access
@@ -65,7 +67,9 @@ The following actions are permitted:
 
 The first endpoint returns a presigned upload URL.
 
-The second finalises the upload by creating the document record and promoting the temporary asset.
+The second finalises the upload by creating the document record and promoting the temporary asset. It optionally accepts the customer's `document_reference`, a string of 3–255 characters. Omit the field when unavailable. The company decides whether to require it in its own customer form; staff or a company integration can record it later.
+
+Scoped tokens cannot PATCH a document reference, approve or reject a document.
 
 !> All other write actions are forbidden.
 
