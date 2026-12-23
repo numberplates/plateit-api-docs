@@ -128,6 +128,6 @@ For example, if you specify the ID for your next-day shipping option with Royal 
 
 Let's say Pressed Plates are delegated to another company to fulfil.
 
-Now let's say the [BuildOrder](/helpers/build-order.md) endpoint has been used to allow a customer to purchase a pair of Pressed Plates (delegated) and a Fixing Kit (not delegated).
+Now let's say the [BuildOrder](/helpers/build-order.md) endpoint has been used to allow a customer to purchase a pair of Pressed Plates (delegated) and a Fixing Kit (not delegated to the same company).
 
 If Plateit detects the delegated company *also* sells Fixing Kits with a matching SKU, it will assign the Fixing Kit to the same delegated OrderPackage. This is done to reduce shipping costs, packaging waste, and delivery delays, but only if it would prevent a single item from being shipped separately.

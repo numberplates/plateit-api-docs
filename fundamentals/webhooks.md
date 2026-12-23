@@ -276,8 +276,8 @@ The payload contains the updated `OrderDocument` together with its associated [O
 
 The `X-Webhook-Contact-Hint` value depends on the new document status:
 
-* `true` indicates that the update is significant enough that the customer should normally be contacted.
-* `false` indicates that the update is primarily an internal state change and customer contact may not be necessary.
+* `true` is sent when the new document status is `rejected`, indicating that the customer should normally be contacted.
+* `false` is sent for `pending` and `approved` status changes.
 
 > A document status update may also change the parent order's [SystemOrderDocumentStatus](/objects/system-order-document-status.md).
 
@@ -304,6 +304,7 @@ For more information about supporting documents, uploading files and document ap
   "order_id": 323,
   "type": "entitlement",
   "subtype": "v5c",
+  "document_reference": "00123456789",
   "registration": "PS26 YTR",
   "mime_type": "image/jpeg",
   "size": 109916,
@@ -311,6 +312,7 @@ For more information about supporting documents, uploading files and document ap
   "rejection_reason": "reg_does_not_match",
   "file": "/v3/orders/323/documents/1230/file",
   "approved_at": null,
+  "file_purged_at": null,
   "created_at": "2025-04-20T16:00:01.000000Z",
   "updated_at": "2025-05-20T09:01:12.000000Z",
   "href": "/v3/orders/323/documents/1230",
