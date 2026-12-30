@@ -26,9 +26,12 @@ Orders containing plates that require supporting documentation cannot become rea
 * **rejection_reason** `string|null` The reason the document was rejected, where applicable.
 * **file** `string` The API path providing access to the private document file; access requires `orders_documents_write`.
 * **approved_at** `string|null` The timestamp at which the document was approved, in ISO 8601 format.
+* **file_purged_at** `string|null` The timestamp at which the document was automatically purged from storage, in ISO 8601 format. *
 * **created_at** `string` The creation timestamp in ISO 8601 format.
 * **updated_at** `string` The last-updated timestamp in ISO 8601 format.
 * **href** `string` The path to the resource.
+
+!> Approved document image files will be purged 30 days after approval if they have a corresponding `document_reference`. These stored files are copies of sensitive documents that are no longer needed to meet legal record-keeping obligations once the corresponding document numbers have been saved. Once deleted, the Document object will contain a `file_purged_at` value and the object will become read only.
 
 ## Document Types
 
@@ -89,9 +92,9 @@ Returns the requested `OrderDocument`.
 
 Creates an `OrderDocument` from a previously uploaded temporary JPEG or PNG image and returns it with status `201`. Other document file formats are not supported.
 
-Supply `type`, `subtype` and `path`. Optionally include `document_reference` as a string of 3–255 characters; omit it rather than sending null or an empty value. Entitlement documents also require `registration`; identity documents must omit it. New uploads start `pending` human review of the document and its reference.
+Supply `type`, `subtype` and `path`. Optionally include `document_reference` as a string (omit it rather than sending null or an empty value). Entitlement documents also require `registration` ( to be omitted for identity documents). New uploads start a `pending` human review of the document and its reference.
 
-Replacement uploads save the supplied `document_reference`, or null when omitted. Previous references are not inherited. References remain optional; explicitly supplied null or empty values are invalid. Every replacement resets approval and requires fresh review.
+Replacement uploads save the supplied `document_reference`, or null when omitted. Previous references are not inherited. References remain optional; explicitly supplied null or empty values are invalid. **Every replacement resets approval and requires fresh review.**
 
 See the [supporting documents guide](/fundamentals/documents.md) for the complete upload and replacement workflow.
 
@@ -113,19 +116,27 @@ See the [supporting documents guide](/fundamentals/documents.md) for usage.
 
 Updates the approval status and optionally corrects the document reference. Returns the updated resource with status `200`.
 
-* **status** `string` Optional when supplying `document_reference`; otherwise required. Either `pending`, `approved` or `rejected`.
-* **document_reference** `string` Optional correction, 3–255 characters. It cannot be null or empty. Omit it to preserve the saved value. Pending or rejected documents allow a reference-only correction without changing their review decision.
+### Body Parameters
+
+* **status** `string` Optional when supplying `document_reference` or `subtype`; otherwise required. Either `pending`, `approved` or `rejected`.
+* **subtype** `string` Optional correction while "pending", limited to the existing document type.
+* **document_reference** `string` Optional correction. It cannot be null or empty. Omit it to preserve the saved value. Documents that are "pending" allow a reference-only correction without changing their review decision.
 * **rejection_reason** `string` Required when `status` is `rejected`, and prohibited otherwise.
 
-| Current state | Rule for a changed reference |
-| --- | --- |
-| Pending or rejected, file retained | May be corrected alone or alongside a status, including approval. |
-| Approved, file retained | Read-only until approval is undone in a separate request. |
-| File unavailable | Reference changes are prohibited. |
+> All updates require the existing `file_purged_at` to be null. In other words, Document objects that no longer have corresponding files in storage cannot be updated because the supporting evidence no longer exists.
 
-Reference-only edits preserve status, approval time and rejection reason. Supply at least a status or a reference. Resending the same reference is allowed without itself resetting approval. Status-only corrections remain allowed, including after approval or when the file is unavailable. Disallowed reference changes return `422` on `document_reference` without saving any of the request's changes.
+> To edit approved or rejected documents (for example, to correct a `document_reference` typo), first they must be reverted to "pending" using a separate `{"status": "pending"}` request.
 
-The supported rejection reasons are `id_not_permitted`, `reg_does_not_match`, `reference_does_not_match`, `document_expired`, `document_unreadable`, `document_incomplete`, `wrong_document_type` and `other`.
+The supported rejection reasons are:
+
+* `id_not_permitted`
+* `reg_does_not_match`
+* `reference_does_not_match`
+* `document_expired`
+* `document_unreadable`
+* `document_incomplete`
+* `wrong_document_type`
+* `other`.
 
 See the [supporting documents guide](/fundamentals/documents.md#document-review) for review and correction examples.
 

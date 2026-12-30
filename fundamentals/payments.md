@@ -33,7 +33,7 @@ The payment will be logged accordingly and if all supporting-document requiremen
 To integrate Stripe please follow the steps below:
 
 1. Log into https://dashboard.stripe.com and obtain your Stripe API keys.
-2. Create a new webhook endpoint pointing to: `https://api.plateit.co.uk/v3/webhooks/stripe` ensuring the event types `payment_intent.succeeded` and `refund.created` are selected.
+2. Create a new "snapshot" webhook endpoint pointing to: `https://api.plateit.co.uk/v3/webhooks/stripe` ensuring the event types `payment_intent.succeeded` and `refund.created` are selected.
 3. Save your Stripe *Publishable Key*, *Secret Key* and *Webhook Signing Secret* inside your company settings.
 
 The next thing you need to ensure is that your front-end application (website) uses the same Stripe account to create and confirm payments from your customers.

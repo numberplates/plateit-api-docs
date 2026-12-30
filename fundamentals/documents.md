@@ -213,7 +213,7 @@ A human reviewer checks the uploaded document, including whether any supplied do
 
 !> Plateit does not automatically match document references against files.
 
-Staff may correct the reference of a pending or rejected document. A reference-only update preserves its status, approval timestamp and rejection reason; it does not approve or resubmit the document. Supply at least `status` or `document_reference`. Allowed statuses are `pending`, `approved` and `rejected`.
+Staff may correct the reference of a pending document. A reference-only update preserves its status, approval timestamp and rejection reason; it does not approve or resubmit the document. Supply at least `status` or `document_reference`. Allowed statuses are `pending`, `approved` and `rejected`.
 
 Document metadata, including `document_reference`, can be read with `orders_read`. Approval, rejection, staff reference corrections and access to the private file require `orders_documents_write`.
 
@@ -244,7 +244,7 @@ Approving a document records its approval time and clears any previous rejection
 
 ### Correct a Reference During Review
 
-If the image is acceptable but the reference was mistyped, staff can correct it while approving a pending or rejected document, provided its file is still available:
+If the image is acceptable but the reference was mistyped, staff can correct it while approving a pending document, provided its corresponding `file_purged_at` is null:
 
 ```json
 {
@@ -253,18 +253,16 @@ If the image is acceptable but the reference was mistyped, staff can correct it 
 }
 ```
 
-A supplied reference must be a non-empty string of 3–255 characters. Omit it to preserve the saved value.
-
 The rules for changing a reference are:
 
 | Current document state | Reference correction |
 | --- | --- |
-| Pending or rejected, file retained | Allowed alone or alongside a valid status update. |
-| Approved, file retained | Read-only. Undo approval in a separate status update before correcting the reference. |
-| File no longer available | Reference changes are prohibited, regardless of status. |
-| Reference is unchanged | Resending the saved reference is allowed and does not itself reset approval. |
+| Pending (and file retained) | Allowed alone or alongside a valid status update. |
+| Approved or rejected (and file retained) | Read-only. Return to "pending" in a separate status-only request before editing. |
+| File marked purged | All updates are prohibited, including status-only updates. |
+| Reference is unchanged | May be resent only while pending with a retained file. |
 
-For example, to save only a reference correction on a pending or rejected document:
+For example, to save only a reference correction on a pending document:
 
 ```json
 {
@@ -272,9 +270,7 @@ For example, to save only a reference correction on a pending or rejected docume
 }
 ```
 
-To correct an already-approved reference, first undo approval with a separate request containing only `{"status": "pending"}`. The reference can then be corrected, with or without a subsequent approval decision, after checking it against the image. A prohibited reference change returns `422` with an error on `document_reference`, and no changes from that request are saved.
-
-Status-only corrections remain permitted, including after approval or when the file is unavailable. Moving a document away from `approved` clears `approved_at`.
+> Every update requires a retained file: the API uses `file_purged_at` as the source of truth. A populated timestamp blocks all updates. File cleanup occurs automatically 30 days after approval providing a corresponding `document_reference` has been recorded.
 
 There is no file-only deletion endpoint.
 
